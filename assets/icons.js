@@ -1,16 +1,13 @@
 /**
- * Brand marks for ЄІС ДМВВТ portal.
- * Static PNG paths (browser-cacheable) instead of inline base64 in JS.
+ * Brand marks for ЄІС ДМВВТ — static PNG (cacheable), not inline base64.
  */
 (function () {
-  const EMBLEM = "./assets/emblem.png";
-  const PICTO = "./assets/picto.png";
-
+  var EMBLEM = "./assets/emblem.png";
+  var PICTO = "./assets/picto.png";
   function apply() {
     document.querySelectorAll("img[data-emblem]").forEach(function (img) {
       img.src = EMBLEM;
       img.decoding = "async";
-      img.loading = "eager";
       img.fetchPriority = "high";
     });
     document.querySelectorAll("img[data-picto]").forEach(function (img) {
@@ -19,10 +16,6 @@
       img.loading = "lazy";
     });
   }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", apply);
-  } else {
-    apply();
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply);
+  else apply();
 })();
