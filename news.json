@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-28T09:06:33.401507+00:00",
+  "updated_at": "2026-12-28T13:18:16.384731+00:00",
   "window_days": 14,
-  "count": 3,
+  "count": 2,
   "items": [
     {
       "title": "Українська компанія виграла тендер на модернізацію дорожньої інфраструктури порту Констанца",
@@ -11,11 +11,6 @@
     {
       "title": "Китай представив безпілотне судно, здатне місяць працювати в морі без екіпажу",
       "url": "https://cfts.org.ua/news/2026/12/23/kitay_predstaviv_bezpilotne_sudno_zdatne_misyats_pratsyuvati_v_mori_bez_ekipazhu_89245",
-      "published_at": "2026-12-23T00:00:00+00:00"
-    },
-    {
-      "title": "MSC Cruises замовила у Meyer Werft чотири нові круїзні лайнери на ЗПГ",
-      "url": "https://cfts.org.ua/news/2026/12/23/msc_cruises_zamovila_u_meyer_werft_chotiri_novi_kruzni_layneri_na_zpg_89234",
       "published_at": "2026-12-23T00:00:00+00:00"
     }
   ]

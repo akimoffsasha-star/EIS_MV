@@ -19,8 +19,10 @@
   * Керування масштабом шрифту (`A-` / `A` / `A+`) зі збереженням у `localStorage`.
 * **Режими перегляду:** `Плитки`, `Список`, `Компакт` + фільтрація за типом ресурсу (`siteType`).
 * **Новинна стрічка (`НОВИНИ ГАЛУЗІ`):** автоматичне підвантаження `news.json`, пауза при наведенні, ручне оновлення.
-* **Секторальні модулі (вмикаються в адмін-панелі):** AIS-дислокація суден, гідрометеомоніторинг портів (`Open-Meteo` + Marine API: хвилі, SST), графік активності (`Chart.js`), журнал переходів, **каталог морських інструментів** (AIS-карти, PSC, припливи, OpenSeaMap, EuRIS, DataPort тощо).
-* **Швидкодія:** preconnect/dns-prefetch до Open-Meteo, паралельні запити air+marine, DocumentFragment для сітки інструментів, існуючі IndexedDB / Web Worker / debounce збережено.
+* **Секторальні модулі (вмикаються в адмін-панелі):** AIS-дислокація суден, гідрометеомоніторинг портів (`Open-Meteo` + Marine API: хвилі, SST), графік активності (`Chart.js`) та журнал переходів.
+* **Інструменти фахівця:** конвертер вузли/NM + ETA, шкала Бофорта, нотатки зміни, каталог відкритих AIS/PSC/карт.
+* **PWA:** `sw.js` + `manifest.webmanifest`.
+* **Швидкодія:** preload CSS/емблеми, non-blocking Font Awesome, lazy Leaflet/Chart/anime, кеш JSON, легкі icons.js + PNG.
 
 ## Адмін-режим
 
@@ -62,53 +64,23 @@
 
 | Workflow | Файл | Тригер | Concurrency |
 | --- | --- | --- | --- |
-| **CI** (JSON + HTML sanity) | `ci.yml` | push/PR `main` + manual | `ci-…` cancel-in-progress |
 | Build Tailwind CSS | `build-css.yml` | push (html/css) + manual | `build-css-{ref}` cancel-in-progress |
 | Update News | `update-news.yml` | hourly cron + manual | `update-news` |
 | Validate JSON | `validate.yml` | push/PR config files | `validate-{ref}` cancel-in-progress |
 | Publish config | `publish-config.yml` | `repository_dispatch` type `publish-projects-config` | `publish-config` |
-| Deploy Pages | `pages.yml` | push (static) + manual | `pages` |
-| Warm caches | `warm-cache.yml` | every 3 days + manual | `warm-cache` |
-| Invalidate caches | `invalidate-cache.yml` | manual | `invalidate-cache` |
-
-### Потік
-
-```
-PR / push ──► CI (validate JSON, HTML markers, news script)
-              │
-push main ──► Build CSS ──► commit dist/output.css (якщо змінився)
-              │
-cron/manual ► Update News ──► commit news.json
-              │
-Admin UI ───► repository_dispatch ──► Publish config ──► commit projects_config.json
-              │
-push static ► Deploy Pages (якщо Source = GitHub Actions)
-```
 
 ### Secrets (опційно)
 
 | Secret | Призначення |
 | --- | --- |
-| `PUBLISH_SECRET` | Якщо задано — `publish-config` вимагає той самий рядок у `client_payload.secret` |
-
-### GitHub Pages
-
-1. **Варіант A (простий):** Settings → Pages → Source = **Deploy from a branch** → `main` / `/ (root)`.
-2. **Варіант B (Actions):** Source = **GitHub Actions** → workflow `pages.yml` збирає `_site/` (index, dist, assets, JSON) і деплоїть.
-
-### Dependabot
-
-`.github/dependabot.yml` — щотижневі PR на оновлення `github-actions`.
+| `PUBLISH_SECRET` | Якщо задано — workflow вимагає той самий рядок у `client_payload.secret` |
 
 ### Локальні команди
 
 ```bash
 # Новини
-pip install -r scripts/requirements.txt
+pip install requests beautifulsoup4
 python scripts/fetch_news.py
-
-# CSS (якщо є CLI)
-./.tools/tailwindcss -i ./src/input.css -o ./dist/output.css --minify
 
 # Деплой
 ./deploy.sh
@@ -116,15 +88,15 @@ python scripts/fetch_news.py
 
 ### Збереження кешу та артефакти
 
-* Tailwind: `cache/restore` → download → `cache/save`; ключ `Linux-tailwind-v4.3.5-e{CACHE_EPOCH}`
-* pip: `setup-python` + hash `scripts/requirements.txt`
-* Artifacts: failure або manual dispatch; `compression-level: 9`; без зайвого HTML у debug
+* Tailwind: `cache/restore` → download → `cache/save` (збереження навіть при fail наступних кроків)
+* pip: `setup-python` + hash `requirements.txt`
+* Artifacts: лише failure або manual dispatch; `compression-level: 9`; без `index.html` у debug
 
 ### Інвалідація кешу
 
 | Спосіб | Дія |
 | --- | --- |
-| Soft (Tailwind) | Підняти **однаковий** `CACHE_EPOCH` у `build-css.yml` **і** `warm-cache.yml` |
+| Soft (Tailwind) | Підняти `CACHE_EPOCH` у `build-css.yml` + `warm-cache.yml` |
 | Soft (pip) | Змінити `scripts/requirements.txt` |
 | Hard | Actions → **Invalidate CI caches** (list / dry-run / delete) |
 
@@ -133,10 +105,10 @@ python scripts/fetch_news.py
 | Ресурс | Ліміт | Як тримаємо «живим» |
 | --- | --- | --- |
 | **actions/cache** | Evict якщо **>7 днів** без доступу; **10 GB**/repo | `warm-cache.yml` кожні 3 дні + hourly news |
-| **Artifacts** | `retention-days` 2–5 у workflow | задано в yaml |
+| **Artifacts** | `retention-days` 3–7 у workflow (стеля repo 1–90) | задано в yaml |
 | **Hosted minutes** | Public repo: **безлімітно** | — |
-| **Concurrency (Free)** | ≤ 20 jobs | concurrency groups |
-| **Job timeout** | 5–15 min у наших jobs | `timeout-minutes` |
+| **Concurrency (Free)** | ≤ 20 jobs | наші concurrency groups |
+| **Job timeout** | платформа 6 h; у нас 5–15 min | `timeout-minutes` |
 
 Деталі: [`.github/CI-LIMITS.md`](.github/CI-LIMITS.md).
 
@@ -160,3 +132,43 @@ python scripts/fetch_news.py
 * Тіло: `{ "event_type": "publish-projects-config", "client_payload": { "config": {...}, "secret": "..." } }`
 * Обмеження GitHub: payload ≤ **64 KB**, ≤ **10** top-level keys, лише **default branch**.
 * Workflow на `main` валідує JSON і комітить файл під `github-actions[bot]`.
+
+Додано до поточного `index.html` пасхалки, **дві вбудовані міні-гри** («Фарватер» та «Сонар 6×6») і **нову вкладку `🥚 Пасхалки` в панелі адміністратора** з підказками та кнопками миттєвого тестування кожного ефекту.
+
+### Що саме додано
+1. **Приховані кліки:**
+   - **5 кліків за 3 сек** по логотипу або по бейджу версії `v2.4` у футері → вікно **«Капітанський місток · Credits & Телеметрія»** (статистика порталу, «Рівень кави в департаменті: 98%» тощо).
+   - **Подвійний клік по логотипу** → плавний оберт на 360° через `anime.js`.
+2. **Таємні слова (друкуйте будь-де на сторінці поза полями вводу):**
+   - `storm` або `wave` → морська хитавиця інтерфейсу (~8 сек).
+   - `matrix` або `dos` → режим зеленого бортового ретро-терміналу (повторне введення або `Esc` вимикає).
+   - `roll` → класичний «Barrel Roll» (оберт усієї сторінки на 360°).
+   - `game` або `ship` → міні-гра **«Фарватер»** (ухилення від мін і збір контейнерів на Canvas).
+   - `sonar` або `radar` → міні-гра **«Сонар 6×6»** (пошук 3 прихованих суден мінімумом пінгів).
+   - Konami-код (`↑↑↓↓←→←→BA`) → конфеті через `anime.js` (збережено).
+3. **Консоль розробника (`F12`):** стилізований ASCII-корабель і привітання на капітанському містку.
+4. **Час і дати:**
+   - **00:00–04:00 (Київ)** → значок `🌙 Нічна вахта` біля годинника.
+   - **Перша неділя липня** (День працівників морського та річкового флоту України) і **24 серпня** → святковий синьо-жовтий акцент `🇺🇦 Зі святом!`.
+5. **Інтерактив:**
+   - **Морська ринда (Web Audio API):** утримуйте годинник **1.5 сек** (або клікніть рівно о `12:00`) — пролунає синтезований подвійний дзвін («склянка») без сторонніх mp3.
+   - **Boss Key (`Alt + B`):** миттєво перекриває екран сухим «табличним звітом» (вихід: `Alt + B` або `Esc`).
+6. **Підказки в адмінці:** у **Панелі Адміністрування** з’явилася вкладка **`🥚 Пасхалки`** з повним переліком комбінацій і кнопками **«Тест»**.
+
+
+Додано 4 практичні й справді корисні речі, яких ще не вистачає для рівня зразкового ситуаційного порталу галузі (усі працюють повністю офлайн у PWA та підтримують світлу/темну теми):
+🧭 Профільний калькулятор ДМВВТ (у модальному вікні Інструменти):
+Конвертер мореплавця: миттєвий перерахунок Вузли (kn) ↔ км/год ↔ м/с та Морські милі (NM) ↔ км.
+Калькулятор переходу (ETA): відстань + швидкість → точний час у дорозі та Київський час прибуття.
+Визначник балу Бофорта: швидкість вітру → бал (0–12), орієнтовна висота хвилі та рекомендація для судноплавства (можна в 1 клік підтягнути реальний вітер із кешу Open-Meteo!).
+📝 Оперативні нотатки зміни + Експорт/Імпорт профілю:
+Швидкий блокнот чергового (зберігається локально в браузері, є завантаження у .txt).
+Користувач без прав адміна може експортувати/імпортувати свій персональний профіль (закріплені ресурси, тема, масштаб, нотатки) у JSON для перенесення на інший ПК.
+📺 Режим Табло (Kiosk Mode для великого екрана / ситуаційного центру):
+Одним кліком приховує пошук, кнопки адмінки та зайвий інтерфейс, залишаючи чисте табло реєстрів, новин і Київського часу, та автоматично оновлює стрічку і пінг кожні 5 хвилин (вихід: кнопка або Esc).
+📌 Швидкий фільтр «Тільки закріплені» — в 1 клік показує лише ваші обрані сервіси серед усіх розділів.
+
+Портал встановлюється на робочий стіл/телефон як нативний застосунок (PWA) і працює навіть офлайн.
+Пошук пробачає неправильну розкладку (gjhn → порт).
+Кожну відфільтровану сторінку можна розшарити через URL кнопкою «Поділитися».
+Однією кнопкою «Пінг систем» ви бачите реальний час відгуку (ms) кожного сервісу прямо на картках, а часті переходи автоматично збираються у стрічку «Нещодавні».
