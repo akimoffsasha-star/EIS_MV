@@ -1,11 +1,5 @@
 name: Deploy GitHub Pages
 
-# Explicit Pages deploy via Actions (recommended when Source = GitHub Actions).
-# If Settings → Pages still uses "Deploy from a branch", this workflow can stay
-# disabled or fail on missing pages permission — keep branch deploy as fallback.
-#
-# Enable: Settings → Pages → Build and deployment → Source = GitHub Actions
-
 on:
   push:
     branches: [main]
@@ -16,6 +10,8 @@ on:
       - "projects_config.json"
       - "news.json"
       - "fa_icons.json"
+      - "sw.js"
+      - "manifest.webmanifest"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -37,28 +33,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
       - name: Assemble public site
         run: |
           set -euo pipefail
           mkdir -p _site
-          cp index.html projects_config.json news.json fa_icons.json _site/
+          cp index.html projects_config.json news.json fa_icons.json sw.js manifest.webmanifest _site/
           cp -r dist assets _site/
-          # Optional root assets used by the SPA
-          [ -f deploy.sh ] || true
           test -f _site/index.html
-          test -f _site/projects_config.json
-          ls -la _site/ _site/dist/ _site/assets/ 2>/dev/null || true
-          echo "Public site ready"
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4

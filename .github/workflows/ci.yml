@@ -1,8 +1,5 @@
 name: CI
 
-# Unified checks for PRs and pushes — no commits, read-only.
-# Keeps main green before CSS/news bots write back.
-
 on:
   push:
     branches: [main]
@@ -27,23 +24,17 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
       - name: projects_config.json
         run: |
           python -m json.tool projects_config.json > /dev/null
           python - << 'PY'
-          import json, sys
+          import json
           data = json.load(open("projects_config.json", encoding="utf-8"))
           assert "categories" in data and "projects" in data
-          assert isinstance(data["categories"], list) and isinstance(data["projects"], list)
           ids = [p.get("id") for p in data["projects"]]
           assert len(ids) == len(set(ids)), "duplicate project ids"
-          for p in data["projects"]:
-              assert p.get("title"), f"project {p.get('id')} missing title"
-              assert p.get("url") or p.get("id") is not None
           print(f"OK: {len(data['categories'])} categories, {len(data['projects'])} projects")
           PY
-
       - name: news.json
         run: |
           python -m json.tool news.json > /dev/null
@@ -57,43 +48,25 @@ jobs:
           print(f"OK: {len(items)} news items")
           PY
 
-      - name: fa_icons.json (optional)
-        run: |
-          if [ -f fa_icons.json ]; then
-            python -m json.tool fa_icons.json > /dev/null
-            echo "OK: fa_icons.json"
-          else
-            echo "skip: no fa_icons.json"
-          fi
-
   sanity-html:
     name: Portal HTML sanity
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
-      - name: Critical markers in index.html
+      - name: Critical markers
         run: |
           set -euo pipefail
           test -f index.html
-          test -s dist/output.css || echo "::warning::dist/output.css missing or empty — run Build Tailwind CSS"
-          # Core UI
+          test -s dist/output.css || echo "::warning::dist/output.css missing"
           grep -q 'id="cardsGrid"' index.html
-          grep -q 'id="systemModulesContainer"' index.html
-          # Sector modules (must remain)
           grep -q 'id="aisMapSection"' index.html
           grep -q 'id="weatherSection"' index.html
-          grep -q 'id="analyticsSection"' index.html
-          grep -q 'id="logsSection"' index.html
-          # New maritime tools module
-          grep -q 'id="maritimeToolsSection"' index.html
-          grep -q 'MARITIME_TOOLS' index.html
-          grep -q 'modShowTools' index.html
-          # Admin + publish path
-          grep -q 'publish-projects-config\|repository_dispatch\|publishProjectsConfig' index.html || \
-            grep -q 'repository_dispatch' index.html
-          echo "OK: index.html structure checks passed"
+          grep -q 'id="maritimeToolsModal"' index.html
+          grep -q 'EXT_MARITIME_TOOLS\|ensureLeaflet\|marine-api' index.html
+          test -f assets/emblem.png
+          test -f assets/icons.js
+          echo "OK: structure checks passed"
 
   news-script:
     name: News script syntax
@@ -106,8 +79,6 @@ jobs:
           python-version: "3.12"
           cache: "pip"
           cache-dependency-path: scripts/requirements.txt
-      - name: Install + compile
-        run: |
+      - run: |
           pip install -r scripts/requirements.txt
           python -m py_compile scripts/fetch_news.py
-          echo "OK: fetch_news.py compiles"

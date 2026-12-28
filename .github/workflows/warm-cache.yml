@@ -16,7 +16,6 @@ concurrency:
 
 env:
   TAILWIND_VERSION: "v4.3.5"
-  # Must match build-css.yml CACHE_EPOCH (soft invalidation)
   CACHE_EPOCH: "2"
 
 jobs:

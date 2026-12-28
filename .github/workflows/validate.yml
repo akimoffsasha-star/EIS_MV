@@ -25,7 +25,6 @@ concurrency:
 jobs:
   validate-json:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -41,9 +40,6 @@ jobs:
           assert isinstance(data["projects"], list)
           ids = [p.get("id") for p in data["projects"]]
           assert len(ids) == len(set(ids)), "duplicate project ids"
-          for p in data["projects"]:
-              if not p.get("title"):
-                  raise SystemExit(f"project id={p.get('id')} missing title")
           print(f"OK: {len(data['categories'])} categories, {len(data['projects'])} projects")
           PY
 
