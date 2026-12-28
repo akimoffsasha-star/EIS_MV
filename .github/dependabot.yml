@@ -1,4 +1,3 @@
-# Keep GitHub Actions up to date (weekly).
 version: 2
 updates:
   - package-ecosystem: "github-actions"

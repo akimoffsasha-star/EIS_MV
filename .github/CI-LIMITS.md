@@ -12,7 +12,7 @@
 
 | Спосіб | Коли | Як |
 |--------|------|-----|
-| **Soft** | зміна Tailwind / «скинути» CLI cache | Підняти **однаковий** `CACHE_EPOCH` у `build-css.yml` **і** `warm-cache.yml` (зараз `2`) |
+| **Soft** | зміна Tailwind / «скинути» CLI cache | Підняти `CACHE_EPOCH` у `build-css.yml` і `warm-cache.yml` (однакове значення) |
 | **Auto (pip)** | зміна залежностей | Редагувати `scripts/requirements.txt` → новий hash у key |
 | **Auto (TTL)** | немає доступу >7 днів | GitHub сам видаляє |
 | **Hard** | зіпсований cache / звільнити місце | Workflow **Invalidate CI caches** (`invalidate-cache.yml`) або UI Actions → Caches → Delete |
@@ -59,11 +59,9 @@ All uploads use `compression-level: 9`.
 
 | Workflow | timeout-minutes |
 |----------|-----------------|
-| ci | 5 (per job) |
-| pages | 10 |
 | warm-cache | 5 |
 | invalidate-cache | 5 |
-| validate | 5 |
+| validate | ~default |
 | build-css | 10 |
 | update-news | 15 |
 | publish-config | ~default |
